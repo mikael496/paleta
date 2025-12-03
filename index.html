@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Paletas de Colores</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración de Tailwind para usar la fuente Inter -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para la tipografía Inter y la transición */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        .color-card {
+            transition: all 0.3s ease-in-out;
+            cursor: pointer;
+            user-select: none;
+        }
+        .copied-message {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .copied-message.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 font-sans min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-4xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-white mb-2">
+                Generador de Paletas
+            </h1>
+            <p class="text-gray-400 text-lg">
+                Haz clic en cualquier color para copiar su código hexadecimal.
+            </p>
+        </header>
+
+        <!-- Contenedor de las tarjetas de color -->
+        <div id="palette-container" class="grid grid-cols-1 sm:grid-cols-5 gap-4 mb-8">
+            <!-- Las tarjetas de color se insertarán aquí por JavaScript -->
+        </div>
+
+        <!-- Botón de acción -->
+        <div class="flex flex-col sm:flex-row justify-center items-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <button id="generate-button"
+                    class="w-full sm:w-auto px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/50 transform transition duration-200 hover:scale-[1.02] focus:outline-none focus:ring-4 focus:ring-indigo-500 focus:ring-opacity-50">
+                Generar Nueva Paleta
+            </button>
+            <div id="copy-feedback" class="copied-message text-green-400 font-semibold text-center mt-2 p-2 rounded-lg bg-gray-800 border border-green-700">
+                ¡Código copiado!
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Global constants for DOM elements
+        const paletteContainer = document.getElementById('palette-container');
+        const generateButton = document.getElementById('generate-button');
+        const copyFeedback = document.getElementById('copy-feedback');
+
+        /**
+         * Generates a random hexadecimal color code (e.g., #a3b18a).
+         * @returns {string} The hex color code.
+         */
+        function generateRandomHexColor() {
+            // Generate a random number up to 16777215 (FFFFFF in hex)
+            const randomColor = Math.floor(Math.random() * 16777215).toString(16);
+            // Pad the string with leading zeros if necessary to ensure 6 digits
+            return '#' + randomColor.padStart(6, '0');
+        }
+
+        /**
+         * Determines if a color is light or dark to choose the appropriate text color.
+         * Uses the YIQ luminance formula: (R*299 + G*587 + B*114) / 1000.
+         * @param {string} hex - The hex color code (e.g., #a3b18a).
+         * @returns {boolean} True if the color is light (needs dark text), false otherwise.
+         */
+        function isLightColor(hex) {
+            // Remove the '#' if present
+            const color = hex.substring(1);
+            // Convert to R, G, B values
+            const r = parseInt(color.substring(0, 2), 16);
+            const g = parseInt(color.substring(2, 4), 16);
+            const b = parseInt(color.substring(4, 6), 16);
+            // Calculate luminance
+            const luminance = (r * 299 + g * 587 + b * 114) / 1000;
+            // 128 is a common threshold for dark/light
+            return luminance > 128;
+        }
+
+        /**
+         * Copies text to the clipboard and shows feedback.
+         * @param {string} text - The text to copy.
+         */
+        function copyToClipboard(text) {
+            // Use execCommand('copy') for better compatibility in iFrames
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            // Show feedback message
+            copyFeedback.classList.add('show');
+            setTimeout(() => {
+                copyFeedback.classList.remove('show');
+            }, 1500);
+        }
+
+        /**
+         * Creates and renders the color palette.
+         */
+        function renderPalette() {
+            // Clear previous colors
+            paletteContainer.innerHTML = '';
+            const numColors = 5;
+
+            for (let i = 0; i < numColors; i++) {
+                const color = generateRandomHexColor();
+                const textColorClass = isLightColor(color) ? 'text-gray-900' : 'text-white';
+
+                // Create the color card element
+                const card = document.createElement('div');
+                card.className = `color-card flex flex-col items-center justify-center p-6 sm:p-8 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 h-32 sm:h-48`;
+                card.style.backgroundColor = color;
+                card.setAttribute('data-color', color);
+
+                // Add the hex code display
+                card.innerHTML = `
+                    <p class="hex-code ${textColorClass} text-xl sm:text-2xl font-bold tracking-wider opacity-80 transition-opacity duration-300">
+                        ${color}
+                    </p>
+                `;
+
+                // Add click listener to copy the hex code
+                card.addEventListener('click', () => {
+                    const hex = card.getAttribute('data-color');
+                    copyToClipboard(hex);
+                    // Add a quick visual flash on the card itself
+                    card.style.opacity = '0.7';
+                    setTimeout(() => {
+                        card.style.opacity = '1';
+                    }, 100);
+                });
+
+                paletteContainer.appendChild(card);
+            }
+        }
+
+        // Event listener for the main button
+        generateButton.addEventListener('click', renderPalette);
+
+        // Initial generation on load
+        window.onload = function() {
+            renderPalette();
+        };
+
+    </script>
+</body>
+</html>
+
